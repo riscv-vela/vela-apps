@@ -1,0 +1,16 @@
+# Build output
+build/
+/sdk/install/
+
+# Packaged enclaves
+*.vela
+
+# Object / archive artifacts
+*.o
+*.a
+*.so
+
+# Editor / OS cruft
+*.swp
+*~
+.DS_Store
