@@ -22,7 +22,9 @@
 int
 edge_call_get_ptr_from_offset(
     edge_data_offset offset, size_t data_len, uintptr_t* ptr, uintptr_t _shared_start, size_t _shared_len) {
-  // TODO double check these checks
+  /* Audited: both sums below are overflow-guarded before use, and offset is
+   * required to stay strictly inside [0, _shared_len), so _shared_start+offset
+   * and _shared_start+offset+data_len can never wrap or leave the buffer. */
 
   /* Validate that _shared_start+offset is sane */
   if (offset > UINTPTR_MAX - _shared_start || offset >= _shared_len) {
@@ -42,20 +44,30 @@ edge_call_get_ptr_from_offset(
 
 int
 edge_call_check_ptr_valid(uintptr_t ptr, size_t data_len, uintptr_t _shared_start, size_t _shared_len) {
-  // TODO double check these checks
-
-  /* Validate that ptr starts in range */
-  if (ptr > _shared_start + _shared_len || ptr < _shared_start) {
+  /* The shared-buffer bounds come from the untrusted host, so guard the buffer
+   * itself first: _shared_start + _shared_len must not wrap.  Without this, a
+   * host-chosen _shared_len can overflow the end address and the range checks
+   * below would compare against a wrapped-small value, admitting an
+   * out-of-range region. */
+  if (_shared_len > UINTPTR_MAX - _shared_start) {
     return 1;
   }
+  uintptr_t _shared_end = _shared_start + _shared_len;
 
-  if (data_len > UINTPTR_MAX - ptr) {
+  /* Validate that ptr starts in range (an empty region at _shared_end is
+   * allowed; the end check below keeps any non-empty region inside). */
+  if (ptr < _shared_start || ptr > _shared_end) {
     return 2;
   }
 
-  /* Validate that the end is in range */
-  if (ptr + data_len > _shared_start + _shared_len) {
+  /* ptr + data_len must not wrap */
+  if (data_len > UINTPTR_MAX - ptr) {
     return 3;
+  }
+
+  /* Validate that the end is in range */
+  if (ptr + data_len > _shared_end) {
+    return 4;
   }
 
   return 0;
